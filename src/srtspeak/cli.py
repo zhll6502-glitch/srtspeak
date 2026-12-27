@@ -395,7 +395,6 @@ def cmd_build_all(args: argparse.Namespace) -> int:
 
     out_root = Path(args.out) if args.out else DEFAULT_OUT_ROOT
     # summary.json stays at out root; per-lang artifacts under {root}/{lang}/
-    # summary.json stays at out root; per-lang artifacts under {root}/{lang}/
     # Validate the complete batch before starting the first build.  A missing
     # later SRT or invalid language must not leave the earlier languages
     # partially generated or charge an API request.
