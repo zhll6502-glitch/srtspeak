@@ -395,14 +395,15 @@ def cmd_build_all(args: argparse.Namespace) -> int:
 
     out_root = Path(args.out) if args.out else DEFAULT_OUT_ROOT
     # summary.json stays at out root; per-lang artifacts under {root}/{lang}/
-    reports: dict[str, str] = {}
-    langs: list[str] = []
-    overall_status = "ok"
-
+    # summary.json stays at out root; per-lang artifacts under {root}/{lang}/
+    # Validate the complete batch before starting the first build.  A missing
+    # later SRT or invalid language must not leave the earlier languages
+    # partially generated or charge an API request.
+    prepared: list[tuple[str, Path, str, str, Path]] = []
     for lang, srt in mapping.items():
         if not srt.is_file():
             print(
-                _("SRT not found for {lang}: {path}").format(lang=lang, path=srt),
+                _('SRT not found for {lang}: {path}').format(lang=lang, path=srt),
                 file=sys.stderr,
             )
             return 2
@@ -410,10 +411,17 @@ def cmd_build_all(args: argparse.Namespace) -> int:
         try:
             language_code = resolve_language_code(lang=lang, explicit=explicit)
         except ValueError as exc:
-            print(_("error: {exc}").format(exc=exc), file=sys.stderr)
+            print(_('error: {exc}').format(exc=exc), file=sys.stderr)
             return 2
         voice_id = _voice_for_lang(voice_spec, lang)
         out_dir = resolve_out_dir(out_root, lang)
+        prepared.append((lang, srt, language_code, voice_id, out_dir))
+
+    reports: dict[str, str] = {}
+    langs: list[str] = []
+    overall_status = 'ok'
+
+    for lang, srt, language_code, voice_id, out_dir in prepared:
         report = _build_one(
             srt_path=srt,
             lang=lang,
@@ -424,12 +432,12 @@ def cmd_build_all(args: argparse.Namespace) -> int:
             api_key=api_key,
         )
         langs.append(lang)
-        reports[lang] = str(out_dir / "report.json")
-        if report.get("status") == "cancelled":
-            overall_status = "cancelled"
+        reports[lang] = str(out_dir / 'report.json')
+        if report.get('status') == 'cancelled':
+            overall_status = 'cancelled'
             break
-        if report.get("status") not in ("ok", "dry_run"):
-            overall_status = str(report.get("status"))
+        if report.get('status') not in ('ok', 'dry_run'):
+            overall_status = str(report.get('status'))
 
     summary = {
         "status": overall_status,
